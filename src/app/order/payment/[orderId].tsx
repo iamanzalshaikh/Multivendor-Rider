@@ -470,6 +470,14 @@ export default function RiderPaymentCaptureScreen() {
     );
   }
 
+  if (!order && completeMut.isSuccess) {
+    // Delivery is done; the order refetch can land after completion. Don't show an error.
+    return (
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <ThemedText>Delivery completed</ThemedText>
+      </View>
+    );
+  }
   if (!order) {
     return (
       <View style={[styles.center, { backgroundColor: theme.background }]}>
