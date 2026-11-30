@@ -20,6 +20,9 @@ import { cardStyle, Layout } from '@/constants/layout';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useRiderOrderQuery } from '@/hooks/queries/rider';
+import { riderKeys } from '@/hooks/queries/keys';
+import { PurchaseAmountModal, type PurchaseLine } from '@/components/PurchaseAmountModal';
+import { getAnythingItems } from '@/lib/orderDisplay';
 import { formatCashDue, formatJmd, formatUsd } from '@/lib/money';
 import { enqueueOfflineCashSession } from '@/lib/offlineCashQueue';
 import {
@@ -29,6 +32,7 @@ import {
   remindCashPaymentSession,
 } from '@/services/riders';
 import { invalidateAfterDeliveryComplete } from '@/lib/riderQueryInvalidation';
+import { setPurchasedPrices } from '@/services/riders';
 import { removeActiveTrip } from '@/lib/activeTrips';
 import { connectSocket, getSocketInstance } from '@/lib/socketClient';
 import { ServerSocketEvents } from '@/lib/socketEvents';
@@ -78,6 +82,35 @@ export default function RiderPaymentCaptureScreen() {
   }, [order, payInUsd, deferredFee, isCod]);
 
   const [deliveryFeeInput, setDeliveryFeeInput] = useState('');
+  const [costOpen, setCostOpen] = useState(false);
+  const [costSaving, setCostSaving] = useState(false);
+  // Get Anything: the rider's actual item cost (editable until the customer confirms payment).
+  const customLines: PurchaseLine[] = order
+    ? getAnythingItems(order).map((i) => {
+        const lineTotal = Number(i.price ?? 0) * Number(i.quantity || 1);
+        return {
+          itemId: String(i.id ?? i._id ?? ''),
+          name: i.itemName,
+          quantity: i.quantity,
+          estimate: lineTotal,
+          current: lineTotal,
+        };
+      })
+    : [];
+  const actualItemCost = customLines.reduce((sum, l) => sum + (l.current ?? 0), 0);
+  async function saveActualItemCost(prices: Array<{ itemId: string; purchasedPrice: number }>) {
+    if (!orderId) return;
+    setCostSaving(true);
+    try {
+      const saved = await setPurchasedPrices(orderId, prices);
+      qc.setQueryData(riderKeys.order(orderId), saved);
+      setCostOpen(false);
+    } catch (e) {
+      dialog.alert('Could not save item cost', e instanceof Error ? e.message : 'Try again');
+    } finally {
+      setCostSaving(false);
+    }
+  }
   const [amountReceived, setAmountReceived] = useState('');
   const [waitingConfirm, setWaitingConfirm] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -475,6 +508,36 @@ export default function RiderPaymentCaptureScreen() {
             ) : null}
           </View>
         </Animated.View>
+
+        {deferredFee && customLines.length ? (
+          <Animated.View entering={FadeInDown.delay(30).duration(280)}>
+            <View style={[styles.inputCard, cardStyle, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText style={styles.inputLabel}>Actual item cost</ThemedText>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <ThemedText style={{ fontFamily: Fonts.bold, fontSize: 22, color: theme.text }}>
+                  {formatJmd(actualItemCost)}
+                </ThemedText>
+                <Pressable
+                  onPress={() => setCostOpen(true)}
+                  disabled={waitingConfirm || submitMut.isPending}
+                  style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: theme.primary }}
+                >
+                  <ThemedText style={{ color: '#fff', fontFamily: Fonts.bold }}>Change</ThemedText>
+                </Pressable>
+              </View>
+              <ThemedText type="small" themeColor="textSecondary">
+                Total = actual item cost {formatJmd(actualItemCost)} + delivery fee {formatJmd(deliveryFeeNum)} = {formatJmd(actualItemCost + deliveryFeeNum)}
+              </ThemedText>
+            </View>
+            <PurchaseAmountModal
+              visible={costOpen}
+              lines={customLines}
+              busy={costSaving}
+              onCancel={() => setCostOpen(false)}
+              onConfirm={(prices) => void saveActualItemCost(prices)}
+            />
+          </Animated.View>
+        ) : null}
 
         {deferredFee ? (
           <Animated.View entering={FadeInDown.delay(40).duration(280)}>
