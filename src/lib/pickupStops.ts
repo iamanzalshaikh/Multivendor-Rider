@@ -1,10 +1,10 @@
-import { getAnythingItems, orderPickups } from '@/lib/orderDisplay';
+import { formatPickupAddress, getAnythingItems, orderPickups } from '@/lib/orderDisplay';
 import type { RiderOrder, RiderOrderItem } from '@/types/rider';
 
 /** Stop key used for Get Anything lines (items bought from any shop). */
 export const ANY_SHOP_KEY = '__any_shop__';
 
-export type PickupStop = { key: string; name: string };
+export type PickupStop = { key: string; name: string; address?: string };
 
 /**
  * Locations the rider must visit for one order: one per shop, plus "Any shop" when the
@@ -17,10 +17,10 @@ export function pickupStops(order: RiderOrder): PickupStop[] {
     const key = String(pickup._id ?? '');
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    stops.push({ key, name: pickup.restaurantName || 'Shop' });
+    stops.push({ key, name: pickup.restaurantName || 'Shop', address: formatPickupAddress(pickup) });
   }
   if (getAnythingItems(order).length) {
-    stops.push({ key: ANY_SHOP_KEY, name: 'Any shop (Get Anything)' });
+    stops.push({ key: ANY_SHOP_KEY, name: 'Any shop (Get Anything)', address: 'Items the customer listed' });
   }
   return stops;
 }

@@ -19,8 +19,8 @@ import { DeliveryProgressBar } from '@/components/DeliveryProgressBar';
 import { OrderChatButton } from '@/components/OrderChatButton';
 import { OrderLocationBlock, OrderPickupsSummaryBlock } from '@/components/OrderLocationBlock';
 import { GetAnythingAmountsCard } from '@/components/GetAnythingAmountsCard';
-import { PickupChecklistCard } from '@/components/PickupChecklistCard';
-import { isMultiLocationOrder } from '@/lib/pickupStops';
+import { MultiShopPickupCard } from '@/components/MultiShopPickupCard';
+import { isMultiLocationOrder, pickupStops } from '@/lib/pickupStops';
 import { useCollectedStops } from '@/hooks/use-collected-stops';
 import { PurchaseAmountModal, type PurchaseLine } from '@/components/PurchaseAmountModal';
 import type { RiderOrderItem } from '@/types/rider';
@@ -353,7 +353,14 @@ export default function OrderDetailScreen() {
           <DeliveryProgressBar status={order.orderStatus} />
         </View>
 
-        {isGetAnythingOrder(order) ? (
+        {isMultiLocationOrder(order) ? (
+          <MultiShopPickupCard
+            title={`Pickups · ${pickupStops(order).length} shops`}
+            stops={pickupStops(order)}
+            collected={checklist.collected[orderId ?? ''] ?? []}
+            onToggle={(key) => checklist.toggle(orderId ?? '', key)}
+          />
+        ) : isGetAnythingOrder(order) ? (
           <OrderLocationBlock
             type="pickup"
             title="Get Anything request"
@@ -430,14 +437,6 @@ export default function OrderDetailScreen() {
             </ThemedText>
             <ThemedText style={styles.noteBody}>{customerNote}</ThemedText>
           </View>
-        ) : null}
-
-        {orderQ.data && isMultiLocationOrder(orderQ.data) ? (
-          <PickupChecklistCard
-            order={orderQ.data}
-            collected={checklist.collected[orderId ?? ''] ?? []}
-            onToggle={(stopKey) => checklist.toggle(orderId ?? '', stopKey)}
-          />
         ) : null}
 
         {isGetAnythingOrder(order) ? (
