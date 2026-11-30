@@ -98,6 +98,11 @@ export default function RiderPaymentCaptureScreen() {
       })
     : [];
   const actualItemCost = customLines.reduce((sum, l) => sum + (l.current ?? 0), 0);
+  // The rider must record what was actually paid before the customer confirms.
+  const actualCostEntered = Boolean(
+    (order as { settlement?: { getAnything?: { purchasedAt?: string } } } | undefined)?.settlement
+      ?.getAnything?.purchasedAt,
+  );
   async function saveActualItemCost(prices: Array<{ itemId: string; purchasedPrice: number }>) {
     if (!orderId) return;
     setCostSaving(true);
@@ -413,6 +418,14 @@ export default function RiderPaymentCaptureScreen() {
 
   function sendForConfirm() {
     const receivedAmt = Number(amountReceived);
+    if (deferredFee && customLines.length && !actualCostEntered) {
+      dialog.alert(
+        'Enter the purchase amount',
+        'Enter the amount you paid for the items before asking the customer to confirm.',
+        [{ text: 'OK', onPress: () => setCostOpen(true) }],
+      );
+      return;
+    }
     if (deferredFee && (!Number.isFinite(deliveryFeeNum) || deliveryFeeNum <= 0)) {
       dialog.alert('Delivery fee required', 'Enter the delivery fee for this Get Anything order.');
       return;
@@ -525,6 +538,11 @@ export default function RiderPaymentCaptureScreen() {
                   <ThemedText style={{ color: '#fff', fontFamily: Fonts.bold }}>Change</ThemedText>
                 </Pressable>
               </View>
+              {!actualCostEntered ? (
+                <ThemedText type="small" style={{ color: theme.danger, fontFamily: Fonts.bold }}>
+                  Not entered yet — tap Change and enter what you paid.
+                </ThemedText>
+              ) : null}
               <ThemedText type="small" themeColor="textSecondary">
                 Total = actual item cost {formatJmd(actualItemCost)} + delivery fee {formatJmd(deliveryFeeNum)} = {formatJmd(actualItemCost + deliveryFeeNum)}
               </ThemedText>
