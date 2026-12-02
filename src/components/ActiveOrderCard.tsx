@@ -30,6 +30,9 @@ import {
   isGetAnythingOrder,
   orderPickups,
 } from '@/lib/orderDisplay';
+import { MultiShopPickupCard } from '@/components/MultiShopPickupCard';
+import { isMultiLocationOrder, pickupStops } from '@/lib/pickupStops';
+import { useCollectedStops } from '@/hooks/use-collected-stops';
 import type { RiderOrder } from '@/types/rider';
 
 type RiderCardAction =
@@ -55,6 +58,7 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({ order, busy, onAc
   const router = useRouter();
   const qc = useQueryClient();
   const pickups = orderPickups(order);
+  const checklist = useCollectedStops([order._id]);
   const customer =
     typeof order.customerId === 'object' ? order.customerId?.fullName ?? 'Customer' : 'Customer';
   const customerPhone =
@@ -145,7 +149,14 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({ order, busy, onAc
       </View>
 
       <View style={styles.locations}>
-        {isGetAnythingOrder(order) ? (
+        {isMultiLocationOrder(order) ? (
+          <MultiShopPickupCard
+            title={`Pickups · ${pickupStops(order).length} shops`}
+            stops={pickupStops(order)}
+            collected={checklist.collected[order._id] ?? []}
+            onToggle={(key) => checklist.toggle(order._id, key)}
+          />
+        ) : isGetAnythingOrder(order) ? (
           <OrderLocationBlock
             type="pickup"
             title="Get Anything request"

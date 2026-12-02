@@ -50,6 +50,8 @@ import {
   type BatchTargetStatus,
 } from '@/lib/batchUpdate';
 import type { RiderOrder } from '@/types/rider';
+import { LocationFilterPanel } from '@/components/LocationFilterPanel';
+import { useCollectedStops } from '@/hooks/use-collected-stops';
 
 function ActiveTripItem({ orderId }: { orderId: string }) {
   const qc = useQueryClient();
@@ -163,6 +165,7 @@ export default function TripScreen() {
       .filter((o): o is RiderOrder => Boolean(o));
   }, [activeOrderQueries]);
 
+  const checklist = useCollectedStops(activeOrderIds);
   const mismatchReason = useMemo(() => batchMismatchReason(activeOrders), [activeOrders]);
 
   const batchUpdateMut = useMutation({
@@ -265,6 +268,12 @@ export default function TripScreen() {
           />
         }>
         <ActiveTripsSummaryTable orderIds={activeOrderIds} />
+
+        <LocationFilterPanel
+          orders={activeOrders}
+          collected={checklist.collected}
+          onToggle={checklist.toggle}
+        />
 
         {activeOrderIds.map((id) => (
           <ActiveTripItem key={id} orderId={id} />

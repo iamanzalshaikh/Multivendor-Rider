@@ -123,7 +123,7 @@ export function setupNotificationListeners() {
     useDeliveryOfferStore.getState().showOffer({
       orderId: String(data.orderId),
       orderNumber: String(data.orderNumber ?? ''),
-      restaurantName: String(data.restaurantName ?? 'Restaurant'),
+      restaurantName: String(data.restaurantName ?? 'Get Anything request'),
       grandTotal: Number(data.grandTotal ?? 0),
       riderEarning: Number(data.riderEarning ?? 0),
     });

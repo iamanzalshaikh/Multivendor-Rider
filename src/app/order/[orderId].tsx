@@ -19,6 +19,9 @@ import { DeliveryProgressBar } from '@/components/DeliveryProgressBar';
 import { OrderChatButton } from '@/components/OrderChatButton';
 import { OrderLocationBlock, OrderPickupsSummaryBlock } from '@/components/OrderLocationBlock';
 import { GetAnythingAmountsCard } from '@/components/GetAnythingAmountsCard';
+import { MultiShopPickupCard } from '@/components/MultiShopPickupCard';
+import { isMultiLocationOrder, pickupStops } from '@/lib/pickupStops';
+import { useCollectedStops } from '@/hooks/use-collected-stops';
 import { PurchaseAmountModal, type PurchaseLine } from '@/components/PurchaseAmountModal';
 import type { RiderOrderItem } from '@/types/rider';
 import { SwipeToConfirm } from '@/components/SwipeToConfirm';
@@ -104,6 +107,7 @@ export default function OrderDetailScreen() {
   const { pickEta, etaPickerModal } = useEtaPicker();
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const checklist = useCollectedStops(orderId ? [orderId] : []);
   const [purchaseSaving, setPurchaseSaving] = useState(false);
 
   const orderQ = useRiderOrderQuery(orderId);
@@ -349,7 +353,14 @@ export default function OrderDetailScreen() {
           <DeliveryProgressBar status={order.orderStatus} />
         </View>
 
-        {isGetAnythingOrder(order) ? (
+        {isMultiLocationOrder(order) ? (
+          <MultiShopPickupCard
+            title={`Pickups · ${pickupStops(order).length} shops`}
+            stops={pickupStops(order)}
+            collected={checklist.collected[orderId ?? ''] ?? []}
+            onToggle={(key) => checklist.toggle(orderId ?? '', key)}
+          />
+        ) : isGetAnythingOrder(order) ? (
           <OrderLocationBlock
             type="pickup"
             title="Get Anything request"
