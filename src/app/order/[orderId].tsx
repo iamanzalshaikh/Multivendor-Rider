@@ -121,12 +121,15 @@ export default function OrderDetailScreen() {
       if (!selectedOosIds.length) throw new Error('Select at least one item');
       return reportItemsOutOfStock(orderId, selectedOosIds, 'Out of stock');
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       setSelectedOosIds([]);
       if (orderId) invalidateAfterOrderAction(qc, orderId);
+      const cancelled = data?.orderStatus === 'CANCELLED';
       dialog.alert(
-        'Customer notified',
-        'The customer was told these items are out of stock. You are released from this delivery — they can cancel and place a new order.',
+        cancelled ? 'Order cancelled' : 'Customer notified',
+        cancelled
+          ? 'All items were out of stock, so the order was cancelled. You are released.'
+          : 'The customer has been notified and will keep the rest or cancel. You are released now. The order returns to the queue after their choice or 30 minutes.',
       );
       router.replace('/(tabs)/orders');
     },
@@ -290,7 +293,7 @@ export default function OrderDetailScreen() {
       .join(', ');
     dialog.alert(
       'Report out of stock?',
-      `Tell the customer that ${names || 'selected items'} ran out of stock. They can cancel and place a new order.`,
+      `Tell the customer that ${names || 'selected items'} ran out of stock. They will choose to keep the rest or cancel. You will be released from this order now.`,
       [
         { text: 'Back', style: 'cancel' },
         {
@@ -418,8 +421,8 @@ export default function OrderDetailScreen() {
               Out of stock reported
             </ThemedText>
             <ThemedText style={styles.noteBody}>
-              Customer was notified to cancel and place a new order. You are released from this
-              delivery.
+              Customer has been notified and will keep the rest or cancel. You are released now;
+              the order returns to the queue after their choice or 30 minutes.
             </ThemedText>
           </View>
         ) : null}
