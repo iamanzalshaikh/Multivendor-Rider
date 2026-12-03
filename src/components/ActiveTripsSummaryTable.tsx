@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -23,10 +23,16 @@ import {
   formatRestaurantAddress,
 } from '@/lib/orderDisplay';
 import { fetchOrderById } from '@/services/riders';
+import { isMultiLocationOrder, itemsAtStop, pickupStops } from '@/lib/pickupStops';
 import type { RiderOrder } from '@/types/rider';
 
 type Props = {
   orderIds: string[];
+  /** Riders' tick-off state per order (saved on this phone). */
+  checklist?: {
+    collected: Record<string, string[]>;
+    toggle: (orderId: string, stopKey: string) => void;
+  };
 };
 
 const COL = {
@@ -37,6 +43,7 @@ const COL = {
   drop: 140,
   total: 96,
   status: 88,
+  collect: 96,
 } as const;
 
 function lastSix(order: RiderOrder): string {
@@ -62,9 +69,11 @@ function dropLabel(order: RiderOrder): string {
   return formatDeliveryAddress(order);
 }
 
-export function ActiveTripsSummaryTable({ orderIds }: Props) {
+export function ActiveTripsSummaryTable({ orderIds, checklist }: Props) {
   const theme = useTheme();
   const router = useRouter();
+  // Location filter lives in this card: pick a shop to see only its items and orders.
+  const [selected, setSelected] = useState<string | null>(null);
 
   const queries = useQueries({
     queries: orderIds.map((id) => ({
@@ -91,6 +100,24 @@ export function ActiveTripsSummaryTable({ orderIds }: Props) {
 
   const loadingAll = rows.every((r) => r.loading);
 
+  // Every pickup location across the active trips, with how many orders need a visit.
+  const locations = useMemo(() => {
+    const map = new Map<string, { key: string; name: string; orders: number }>();
+    for (const row of rows) {
+      if (!row.order) continue;
+      for (const stop of pickupStops(row.order)) {
+        const cur = map.get(stop.key) ?? { key: stop.key, name: stop.name, orders: 0 };
+        if (itemsAtStop(row.order, stop.key).length) cur.orders += 1;
+        map.set(stop.key, cur);
+      }
+    }
+    return [...map.values()].filter((l) => l.orders > 0);
+  }, [rows]);
+
+  const visibleRows = selected
+    ? rows.filter((r) => r.order && itemsAtStop(r.order, selected).length > 0)
+    : rows;
+
   return (
     <View style={styles.wrap}>
       <View style={styles.headerRow}>
@@ -104,6 +131,36 @@ export function ActiveTripsSummaryTable({ orderIds }: Props) {
           </ThemedText>
         </View>
       </View>
+
+      {locations.length > 0 && !loadingAll ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          style={{ marginBottom: Spacing.two }}
+        >
+          {locations.map((loc) => {
+            const active = loc.key === selected;
+            return (
+              <Pressable
+                key={loc.key}
+                onPress={() => setSelected(active ? null : loc.key)}
+                style={[
+                  styles.chip,
+                  {
+                    borderColor: active ? theme.primary : theme.border,
+                    backgroundColor: active ? theme.primary : 'transparent',
+                  },
+                ]}
+              >
+                <ThemedText style={[styles.chipText, { color: active ? '#fff' : theme.text }]}>
+                  {loc.name} · {loc.orders}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
 
       <View
         style={[
@@ -136,9 +193,12 @@ export function ActiveTripsSummaryTable({ orderIds }: Props) {
                 <ThemedText style={[styles.headCell, { width: COL.drop }]}>Drop</ThemedText>
                 <ThemedText style={[styles.headCell, { width: COL.total }]}>Total</ThemedText>
                 <ThemedText style={[styles.headCell, { width: COL.status }]}>Status</ThemedText>
+                {selected ? (
+                  <ThemedText style={[styles.headCell, { width: COL.collect }]}>Collected</ThemedText>
+                ) : null}
               </View>
 
-              {rows.map((row, i) => {
+              {visibleRows.map((row, i) => {
                 const order = row.order;
                 const zebra = i % 2 === 1;
                 if (!order) {
@@ -174,7 +234,7 @@ export function ActiveTripsSummaryTable({ orderIds }: Props) {
                       zebra && { backgroundColor: theme.backgroundSelected },
                       pressed && { opacity: 0.85 },
                       { borderBottomColor: theme.border },
-                      i < rows.length - 1 && styles.rowBorder,
+                      i < visibleRows.length - 1 && styles.rowBorder,
                     ]}
                   >
                     <View style={[styles.seqWrap, { width: COL.seq }]}>
@@ -193,8 +253,12 @@ export function ActiveTripsSummaryTable({ orderIds }: Props) {
                     <ThemedText style={[styles.cell, { width: COL.customer }]} numberOfLines={1}>
                       {customerName(order)}
                     </ThemedText>
-                    <ThemedText style={[styles.cell, { width: COL.pickup }]} numberOfLines={2}>
-                      {pickupLabel(order)}
+                    <ThemedText style={[styles.cell, { width: COL.pickup }]} numberOfLines={3}>
+                      {selected
+                        ? itemsAtStop(order, selected)
+                            .map((it) => `${it.quantity}× ${it.itemName}`)
+                            .join(', ')
+                        : pickupLabel(order)}
                     </ThemedText>
                     <ThemedText style={[styles.cell, { width: COL.drop }]} numberOfLines={2}>
                       {dropLabel(order)}
@@ -208,6 +272,28 @@ export function ActiveTripsSummaryTable({ orderIds }: Props) {
                     >
                       {statusLabel}
                     </ThemedText>
+                    {selected ? (
+                      <View style={{ width: COL.collect }}>
+                        {checklist && isMultiLocationOrder(order) ? (
+                          <Pressable
+                            onPress={() => checklist.toggle(order._id, selected)}
+                            hitSlop={8}
+                            style={styles.tickWrap}
+                          >
+                            <Ionicons
+                              name={(checklist.collected[order._id] ?? []).includes(selected) ? 'checkbox' : 'square-outline'}
+                              size={20}
+                              color={(checklist.collected[order._id] ?? []).includes(selected) ? theme.partner : theme.primary}
+                            />
+                            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                              {(checklist.collected[order._id] ?? []).includes(selected) ? 'Done' : 'Tick'}
+                            </ThemedText>
+                          </Pressable>
+                        ) : (
+                          <ThemedText type="small" themeColor="textSecondary">—</ThemedText>
+                        )}
+                      </View>
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -220,6 +306,10 @@ export function ActiveTripsSummaryTable({ orderIds }: Props) {
 }
 
 const styles = StyleSheet.create({
+  chipRow: { gap: Spacing.two, paddingVertical: 2 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipText: { fontFamily: Fonts.bold, fontSize: 12 },
+  tickWrap: { alignItems: 'flex-start', gap: 2 },
   wrap: {
     paddingHorizontal: Layout.screenPadding,
     marginBottom: Spacing.three,
