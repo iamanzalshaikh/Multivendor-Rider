@@ -123,7 +123,10 @@ export default function OrderDetailScreen() {
     },
     onSuccess: (data) => {
       setSelectedOosIds([]);
-      if (orderId) invalidateAfterOrderAction(qc, orderId);
+      if (orderId) {
+        removeActiveTrip(qc, orderId);
+        invalidateAfterOrderAction(qc, orderId);
+      }
       const cancelled = data?.orderStatus === 'CANCELLED';
       dialog.alert(
         cancelled ? 'Order cancelled' : 'Customer notified',
