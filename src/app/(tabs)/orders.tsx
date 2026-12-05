@@ -158,6 +158,16 @@ export default function TripScreen() {
     })),
   });
 
+  // Orders waiting on the customer's out-of-stock decision are not trips any more:
+  // the rider has reported them, so they must not stay on the trip page.
+  const tripIds = useMemo(
+    () =>
+      activeOrderIds.filter(
+        (_, i) => (activeOrderQueries[i]?.data as RiderOrder | undefined)?.orderStatus !== 'PARTIAL_PENDING_CUSTOMER',
+      ),
+    [activeOrderIds, activeOrderQueries],
+  );
+
   const activeOrders = useMemo(() => {
     return activeOrderQueries
       .map((q) => q.data)
@@ -266,10 +276,10 @@ export default function TripScreen() {
             }}
           />
         }>
-        <ActiveTripsSummaryTable orderIds={activeOrderIds} checklist={checklist} />
+        <ActiveTripsSummaryTable orderIds={tripIds} checklist={checklist} />
 
 
-        {activeOrderIds.map((id) => (
+        {tripIds.map((id) => (
           <ActiveTripItem key={id} orderId={id} />
         ))}
 
