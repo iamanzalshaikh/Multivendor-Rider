@@ -158,15 +158,7 @@ export default function TripScreen() {
     })),
   });
 
-  // Orders waiting on the customer's out-of-stock decision are not trips any more:
-  // the rider has reported them, so they must not stay on the trip page.
-  const tripIds = useMemo(
-    () =>
-      activeOrderIds.filter(
-        (_, i) => (activeOrderQueries[i]?.data as RiderOrder | undefined)?.orderStatus !== 'PARTIAL_PENDING_CUSTOMER',
-      ),
-    [activeOrderIds, activeOrderQueries],
-  );
+  const tripIds = activeOrderIds;
 
   const activeOrders = useMemo(() => {
     return activeOrderQueries

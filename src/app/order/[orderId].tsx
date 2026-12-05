@@ -123,16 +123,13 @@ export default function OrderDetailScreen() {
     },
     onSuccess: (data) => {
       setSelectedOosIds([]);
-      if (orderId) {
-        removeActiveTrip(qc, orderId);
-        invalidateAfterOrderAction(qc, orderId);
-      }
+      if (orderId) invalidateAfterOrderAction(qc, orderId);
       const cancelled = data?.orderStatus === 'CANCELLED';
       dialog.alert(
         cancelled ? 'Order cancelled' : 'Customer notified',
         cancelled
           ? 'All items were out of stock, so the order was cancelled. You are released.'
-          : 'The customer has been notified and will keep the rest or cancel. You are released now. The order returns to the queue after their choice or 30 minutes.',
+          : 'The customer has been notified. If they keep the rest, the order stays with you. Collect the remaining items.',
       );
       router.replace('/(tabs)/orders');
     },
@@ -296,7 +293,7 @@ export default function OrderDetailScreen() {
       .join(', ');
     dialog.alert(
       'Report out of stock?',
-      `Tell the customer that ${names || 'selected items'} ran out of stock. They will choose to keep the rest or cancel. You will be released from this order now.`,
+      `Tell the customer that ${names || 'selected items'} ran out of stock. They will choose to keep the rest or cancel. If they keep it, the order stays with you.`,
       [
         { text: 'Back', style: 'cancel' },
         {
@@ -424,8 +421,7 @@ export default function OrderDetailScreen() {
               Out of stock reported
             </ThemedText>
             <ThemedText style={styles.noteBody}>
-              Customer has been notified and will keep the rest or cancel. You are released now;
-              the order returns to the queue after their choice or 30 minutes.
+              Customer has been notified. If they keep the rest, the order stays with you.
             </ThemedText>
           </View>
         ) : null}
