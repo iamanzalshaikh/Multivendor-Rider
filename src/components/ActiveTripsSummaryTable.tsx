@@ -255,9 +255,7 @@ export function ActiveTripsSummaryTable({ orderIds, checklist }: Props) {
                     </ThemedText>
                     <ThemedText style={[styles.cell, { width: COL.pickup }]} numberOfLines={3}>
                       {selected
-                        ? itemsAtStop(order, selected)
-                            .map((it) => `${it.quantity}× ${it.itemName}`)
-                            .join(', ')
+                        ? pickupStops(order).find((st) => st.key === selected)?.name ?? pickupLabel(order)
                         : pickupLabel(order)}
                     </ThemedText>
                     <ThemedText style={[styles.cell, { width: COL.drop }]} numberOfLines={2}>
