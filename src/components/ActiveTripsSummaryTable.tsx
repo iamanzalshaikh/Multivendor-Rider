@@ -114,6 +114,10 @@ export function ActiveTripsSummaryTable({ orderIds, checklist }: Props) {
     return [...map.values()].filter((l) => l.orders > 0);
   }, [rows]);
 
+  const selectedName = selected
+    ? locations.find((l) => l.key === selected)?.name
+    : undefined;
+
   const visibleRows = selected
     ? rows.filter((r) => r.order && itemsAtStop(r.order, selected).length > 0)
     : rows;
@@ -189,7 +193,9 @@ export function ActiveTripsSummaryTable({ orderIds, checklist }: Props) {
                 <ThemedText style={[styles.headCell, { width: COL.seq }]}>#</ThemedText>
                 <ThemedText style={[styles.headCell, { width: COL.order }]}>Order</ThemedText>
                 <ThemedText style={[styles.headCell, { width: COL.customer }]}>Customer</ThemedText>
-                <ThemedText style={[styles.headCell, { width: COL.pickup }]}>Pickup</ThemedText>
+                <ThemedText style={[styles.headCell, { width: COL.pickup }]} numberOfLines={2}>
+                  {selectedName ? `Pick up at ${selectedName}` : 'Pickup'}
+                </ThemedText>
                 <ThemedText style={[styles.headCell, { width: COL.drop }]}>Drop</ThemedText>
                 <ThemedText style={[styles.headCell, { width: COL.total }]}>Total</ThemedText>
                 <ThemedText style={[styles.headCell, { width: COL.status }]}>Status</ThemedText>
@@ -255,7 +261,9 @@ export function ActiveTripsSummaryTable({ orderIds, checklist }: Props) {
                     </ThemedText>
                     <ThemedText style={[styles.cell, { width: COL.pickup }]} numberOfLines={3}>
                       {selected
-                        ? pickupStops(order).find((st) => st.key === selected)?.name ?? pickupLabel(order)
+                        ? itemsAtStop(order, selected)
+                            .map((it) => `${it.quantity}× ${it.itemName}`)
+                            .join(', ')
                         : pickupLabel(order)}
                     </ThemedText>
                     <ThemedText style={[styles.cell, { width: COL.drop }]} numberOfLines={2}>
