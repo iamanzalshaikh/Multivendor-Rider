@@ -50,7 +50,6 @@ import {
   type BatchTargetStatus,
 } from '@/lib/batchUpdate';
 import type { RiderOrder } from '@/types/rider';
-import { LocationFilterPanel } from '@/components/LocationFilterPanel';
 import { useCollectedStops } from '@/hooks/use-collected-stops';
 
 function ActiveTripItem({ orderId }: { orderId: string }) {
@@ -158,6 +157,8 @@ export default function TripScreen() {
       enabled: Boolean(id),
     })),
   });
+
+  const tripIds = activeOrderIds;
 
   const activeOrders = useMemo(() => {
     return activeOrderQueries
@@ -267,15 +268,10 @@ export default function TripScreen() {
             }}
           />
         }>
-        <ActiveTripsSummaryTable orderIds={activeOrderIds} />
+        <ActiveTripsSummaryTable orderIds={tripIds} checklist={checklist} />
 
-        <LocationFilterPanel
-          orders={activeOrders}
-          collected={checklist.collected}
-          onToggle={checklist.toggle}
-        />
 
-        {activeOrderIds.map((id) => (
+        {tripIds.map((id) => (
           <ActiveTripItem key={id} orderId={id} />
         ))}
 
