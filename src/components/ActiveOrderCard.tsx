@@ -32,6 +32,7 @@ import {
 } from '@/lib/orderDisplay';
 import { MultiShopPickupCard } from '@/components/MultiShopPickupCard';
 import { isMultiLocationOrder, pickupStops } from '@/lib/pickupStops';
+import { checklistItems, checklistStops } from '@/lib/itemChecklist';
 import { useCollectedStops } from '@/hooks/use-collected-stops';
 import type { RiderOrder } from '@/types/rider';
 
@@ -47,13 +48,20 @@ type RiderCardAction =
 type Props = {
   order: RiderOrder;
   busy: boolean;
+  /** When a shop is picked in the trips filter, show only that shop's pickup. */
+  onlyStopKey?: string | null;
   onAction: (
     action: RiderCardAction,
     opts?: { etaMinutes?: number },
   ) => boolean | void | Promise<boolean | void>;
 };
 
-export const ActiveOrderCard = memo(function ActiveOrderCard({ order, busy, onAction }: Props) {
+export const ActiveOrderCard = memo(function ActiveOrderCard({
+  order,
+  busy,
+  onlyStopKey,
+  onAction,
+}: Props) {
   const theme = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
@@ -149,10 +157,27 @@ export const ActiveOrderCard = memo(function ActiveOrderCard({ order, busy, onAc
       </View>
 
       <View style={styles.locations}>
+        {!onlyStopKey && checklistItems(order).length ? (
+          <MultiShopPickupCard
+            icon="cart"
+            title={`Items to buy · ${checklistItems(order).length} items`}
+            stops={checklistStops(checklistItems(order))}
+            collected={checklist.collected[order._id] ?? []}
+            onToggle={(key) => checklist.toggle(order._id, key)}
+          />
+        ) : null}
         {isMultiLocationOrder(order) ? (
           <MultiShopPickupCard
-            title={`Pickups · ${pickupStops(order).length} shops`}
-            stops={pickupStops(order)}
+            title={
+              onlyStopKey
+                ? `Pickup · ${pickupStops(order).find((s) => s.key === onlyStopKey)?.name ?? 'selected shop'}`
+                : `Pickups · ${pickupStops(order).length} shops`
+            }
+            stops={
+              onlyStopKey
+                ? pickupStops(order).filter((s) => s.key === onlyStopKey)
+                : pickupStops(order)
+            }
             collected={checklist.collected[order._id] ?? []}
             onToggle={(key) => checklist.toggle(order._id, key)}
           />

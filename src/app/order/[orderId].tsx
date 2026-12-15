@@ -17,10 +17,12 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { DeliveryProgressBar } from '@/components/DeliveryProgressBar';
 import { OrderChatButton } from '@/components/OrderChatButton';
+import { ItemPriceBreakdown } from '@/components/ItemPriceBreakdown';
 import { OrderLocationBlock, OrderPickupsSummaryBlock } from '@/components/OrderLocationBlock';
 import { GetAnythingAmountsCard } from '@/components/GetAnythingAmountsCard';
 import { MultiShopPickupCard } from '@/components/MultiShopPickupCard';
 import { isMultiLocationOrder, pickupStops } from '@/lib/pickupStops';
+import { checklistItems, checklistStops } from '@/lib/itemChecklist';
 import { useCollectedStops } from '@/hooks/use-collected-stops';
 import { PurchaseAmountModal, type PurchaseLine } from '@/components/PurchaseAmountModal';
 import type { RiderOrderItem } from '@/types/rider';
@@ -267,7 +269,11 @@ export default function OrderDetailScreen() {
   const pay = String(order.paymentStatus ?? '').toUpperCase();
   const items = order.items ?? order.orderItems ?? [];
   const count = itemCount(order);
-  const customerNote = String(order.generalNote || order.notes || '').trim();
+  // Older server builds append an "ORDER DETAILS" block to the note. This screen draws the
+  // details itself (below), so drop that block to avoid showing everything twice.
+  const rawNote = String(order.generalNote || order.notes || '');
+  const detailsAt = rawNote.indexOf('ORDER DETAILS\n');
+  const customerNote = (detailsAt >= 0 ? rawNote.slice(0, detailsAt) : rawNote).trim();
   const chatEnabled = Boolean(order.riderId) || !isAvailable;
   const showOosReport = canReportOutOfStock(order);
   const awaitingCustomer =
@@ -355,6 +361,16 @@ export default function OrderDetailScreen() {
         <View style={styles.progressSection}>
           <DeliveryProgressBar status={order.orderStatus} />
         </View>
+
+        {checklistItems(order).length ? (
+          <MultiShopPickupCard
+            icon="cart"
+            title={`Items to buy · ${checklistItems(order).length} items`}
+            stops={checklistStops(checklistItems(order))}
+            collected={checklist.collected[orderId ?? ''] ?? []}
+            onToggle={(key) => checklist.toggle(orderId ?? '', key)}
+          />
+        ) : null}
 
         {isMultiLocationOrder(order) ? (
           <MultiShopPickupCard
@@ -473,8 +489,16 @@ export default function OrderDetailScreen() {
                   pickups.length > 1 && itemStoreId
                     ? pickups.find((p) => p._id === itemStoreId)?.restaurantName
                     : null;
-                const itemNote = String(
-                  (item as { specialInstructions?: string | null }).specialInstructions || '',
+                // The server also copies add-on names into the note; they are shown as lines below.
+                const addonNames = (Array.isArray(item.addons) ? item.addons : [])
+                  .map((a) => String(a?.name ?? '').trim())
+                  .filter(Boolean)
+                  .join(', ');
+                const noteRaw = String(item.specialInstructions || '').trim();
+                const itemNote = (
+                  addonNames && noteRaw.endsWith(addonNames)
+                    ? noteRaw.slice(0, noteRaw.length - addonNames.length).replace(/\s*·\s*$/, '')
+                    : noteRaw
                 ).trim();
                 const isUnavailable =
                   String(item.fulfillmentStatus ?? '').toUpperCase() === 'UNAVAILABLE';
@@ -501,6 +525,13 @@ export default function OrderDetailScreen() {
                           Out of stock
                         </ThemedText>
                       ) : null}
+                      <ItemPriceBreakdown
+                        addons={item.addons}
+                        unitPrice={item.price}
+                        quantity={Number(item.quantity || 1)}
+                        backupChoiceType={item.backupChoiceType}
+                        backupItemName={item.backupItemName}
+                      />
                       {item.imageUrls && item.imageUrls.length > 0 ? (
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 8 }}>
                           {item.imageUrls.map((url, k) => (
@@ -524,7 +555,7 @@ export default function OrderDetailScreen() {
                         </ThemedText>
                       ) : null}
                       {itemNote ? (
-                        <ThemedText type="small" style={{ color: theme.primary, marginTop: 2 }} numberOfLines={3}>
+                        <ThemedText type="small" style={{ color: theme.primary, marginTop: 2 }}>
                           Note: {itemNote}
                         </ThemedText>
                       ) : null}
