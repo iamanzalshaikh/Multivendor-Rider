@@ -519,6 +519,14 @@ export default function RiderPaymentCaptureScreen() {
                   ? 'Collect USD cash. Enter the USD amount the customer hands you.'
                   : 'Enter the JMD cash the customer hands you. Overpay becomes wallet credit after they confirm.'}
             </ThemedText>
+            {Number((order as { previousBalance?: number }).previousBalance ?? 0) > 0 ? (
+              <View style={[styles.walletChip, { backgroundColor: theme.partnerSoft }]}>
+                <Ionicons name="alert-circle-outline" size={14} color={theme.partner} />
+                <ThemedText style={[styles.walletChipText, { color: theme.partner }]}>
+                  Includes {formatJmd(Number((order as { previousBalance?: number }).previousBalance))} previous balance
+                </ThemedText>
+              </View>
+            ) : null}
             {Number((order as { walletDeduction?: number }).walletDeduction ?? 0) > 0 ? (
               <View style={[styles.walletChip, { backgroundColor: theme.partnerSoft }]}>
                 <Ionicons name="wallet-outline" size={14} color={theme.partner} />
