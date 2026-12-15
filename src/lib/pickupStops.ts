@@ -32,7 +32,9 @@ export function itemsAtStop(order: RiderOrder, stopKey: string): RiderOrderItem[
   const anyShop = new Set(getAnythingItems(order).map((i) => i.id ?? i._id));
   const storeItems = all.filter((i) => !anyShop.has(i.id ?? i._id));
   const stops = pickupStops(order).filter((s) => s.key !== ANY_SHOP_KEY);
-  if (stops.length <= 1) return storeItems;
+  if (stops.length === 0) return storeItems;
+  // Single-shop order: its items belong to that one shop only (never to another shop's filter).
+  if (stops.length === 1) return stops[0].key === stopKey ? storeItems : [];
   return storeItems.filter((i) => i.restaurantId === stopKey);
 }
 

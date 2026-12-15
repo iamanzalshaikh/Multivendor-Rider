@@ -28,6 +28,9 @@ import type { RiderOrder } from '@/types/rider';
 
 type Props = {
   orderIds: string[];
+  /** Selected pickup shop. When given, the parent owns the filter (so the cards below follow it). */
+  selectedStop?: string | null;
+  onSelectStop?: (key: string | null) => void;
   /** Riders' tick-off state per order (saved on this phone). */
   checklist?: {
     collected: Record<string, string[]>;
@@ -69,11 +72,19 @@ function dropLabel(order: RiderOrder): string {
   return formatDeliveryAddress(order);
 }
 
-export function ActiveTripsSummaryTable({ orderIds, checklist }: Props) {
+export function ActiveTripsSummaryTable({
+  orderIds,
+  checklist,
+  selectedStop,
+  onSelectStop,
+}: Props) {
   const theme = useTheme();
   const router = useRouter();
-  // Location filter lives in this card: pick a shop to see only its items and orders.
-  const [selected, setSelected] = useState<string | null>(null);
+  // Pick a shop to see only its items and orders. The parent can own this so the trip cards follow.
+  const [localSelected, setLocalSelected] = useState<string | null>(null);
+  const controlled = onSelectStop !== undefined;
+  const selected = controlled ? (selectedStop ?? null) : localSelected;
+  const setSelected = controlled ? onSelectStop : setLocalSelected;
 
   const queries = useQueries({
     queries: orderIds.map((id) => ({

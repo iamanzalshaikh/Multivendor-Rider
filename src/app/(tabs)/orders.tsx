@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 
 import { toast } from '@/lib/toast';
+import { itemsAtStop } from '@/lib/pickupStops';
 
 import { ActiveOrderCard } from '@/components/ActiveOrderCard';
 import { ActiveTripsSummaryTable } from '@/components/ActiveTripsSummaryTable';
@@ -52,7 +53,7 @@ import {
 import type { RiderOrder } from '@/types/rider';
 import { useCollectedStops } from '@/hooks/use-collected-stops';
 
-function ActiveTripItem({ orderId }: { orderId: string }) {
+function ActiveTripItem({ orderId, stopKey }: { orderId: string; stopKey?: string | null }) {
   const qc = useQueryClient();
   const activeOrderQ = useRiderOrderCache(orderId);
   useClearStaleActiveTrip(orderId, activeOrderQ.data?.orderStatus);
@@ -118,6 +119,7 @@ function ActiveTripItem({ orderId }: { orderId: string }) {
     <View style={styles.section}>
       <ActiveOrderCard
         order={activeOrderQ.data}
+        onlyStopKey={stopKey}
         busy={actionMut.isPending}
         onAction={(action, opts) => {
           actionMut.mutate({
@@ -165,6 +167,19 @@ export default function TripScreen() {
       .map((q) => q.data)
       .filter((o): o is RiderOrder => Boolean(o));
   }, [activeOrderQueries]);
+
+  // Shop picked in the filter: only that shop's trips are shown on this screen.
+  const [stopFilter, setStopFilter] = useState<string | null>(null);
+  const activeStop =
+    stopFilter && activeOrders.some((o) => itemsAtStop(o, stopFilter).length > 0)
+      ? stopFilter
+      : null;
+  const visibleTripIds = activeStop
+    ? tripIds.filter((id) => {
+        const o = activeOrders.find((x) => x._id === id);
+        return o ? itemsAtStop(o, activeStop).length > 0 : false;
+      })
+    : tripIds;
 
   const checklist = useCollectedStops(activeOrderIds);
   const mismatchReason = useMemo(() => batchMismatchReason(activeOrders), [activeOrders]);
@@ -268,14 +283,19 @@ export default function TripScreen() {
             }}
           />
         }>
-        <ActiveTripsSummaryTable orderIds={tripIds} checklist={checklist} />
+        <ActiveTripsSummaryTable
+          orderIds={tripIds}
+          checklist={checklist}
+          selectedStop={activeStop}
+          onSelectStop={setStopFilter}
+        />
 
 
-        {tripIds.map((id) => (
-          <ActiveTripItem key={id} orderId={id} />
+        {visibleTripIds.map((id) => (
+          <ActiveTripItem key={id} orderId={id} stopKey={activeStop} />
         ))}
 
-        {activeOrderIds.length > 1 && (
+        {!activeStop && activeOrderIds.length > 1 && (
           <View style={styles.batchSwipeWrap}>
             {mismatchReason ? (
               <View style={[styles.reasonBanner, { backgroundColor: theme.primarySoft }]}>

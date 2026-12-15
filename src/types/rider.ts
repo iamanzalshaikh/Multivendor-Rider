@@ -47,6 +47,11 @@ export type RiderOrderItem = {
   price?: number;
   restaurantId?: string;
   specialInstructions?: string | null;
+  /** Chosen options (size, sauces, sides…) with their prices. */
+  addons?: { name?: string | null; price?: number | string | null }[] | null;
+  /** Limited-stock choice: "ITEM" (replacement) or "NO_SUBSTITUTE". */
+  backupChoiceType?: string | null;
+  backupItemName?: string | null;
   fulfillmentStatus?: string | null;
   unavailableReason?: string | null;
 };
@@ -121,6 +126,8 @@ export type RiderOrder = {
   pickups?: Array<{
     _id: string;
     restaurantName?: string;
+    /** RESTAURANT | PHARMACY | GROCERY | STORE */
+    businessType?: string;
     phone?: string;
     latitude?: number;
     longitude?: number;

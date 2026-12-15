@@ -14,13 +14,21 @@ type Props = {
   collected?: string[];
   /** When provided, each shop row can be ticked off. */
   onToggle?: (stopKey: string) => void;
+  /** Header icon; defaults to the shop icon. */
+  icon?: keyof typeof Ionicons.glyphMap;
 };
 
 /**
  * Condensed view of a multi-shop order: one card, one row per shop. Riders can tick
  * each shop off once its items are collected (no customer notification).
  */
-export function MultiShopPickupCard({ title, stops, collected = [], onToggle }: Props) {
+export function MultiShopPickupCard({
+  title,
+  stops,
+  collected = [],
+  onToggle,
+  icon = 'restaurant',
+}: Props) {
   const theme = useTheme();
   const done = stops.filter((s) => collected.includes(s.key)).length;
 
@@ -28,7 +36,7 @@ export function MultiShopPickupCard({ title, stops, collected = [], onToggle }: 
     <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
       <View style={styles.header}>
         <View style={[styles.iconWrap, { backgroundColor: theme.primarySoft }]}>
-          <Ionicons name="restaurant" size={18} color={theme.primary} />
+          <Ionicons name={icon} size={18} color={theme.primary} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <ThemedText type="label" themeColor="textSecondary">
