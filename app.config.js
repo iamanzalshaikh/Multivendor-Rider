@@ -7,6 +7,10 @@ const appJson = require('./app.json');
 /** @type {import('expo/config').ExpoConfig} */
 const expo = {
   ...appJson.expo,
+  extra: {
+    ...appJson.expo.extra,
+    eas: { projectId: '9b441cce-0b5d-4968-a1e9-adabfc3d74e0' },
+  },
   android: {
     ...appJson.expo.android,
     permissions: (appJson.expo.android?.permissions || []).filter(

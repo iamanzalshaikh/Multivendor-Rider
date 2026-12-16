@@ -116,11 +116,6 @@
     "experiments": {
       "typedRoutes": true
     },
-    "extra": {
-      "eas": {
-        "projectId": "6d923d26-0ac5-4ec4-9d6e-626beaa7761d"
-      }
-    },
-    "owner": "sdservices"
+    "owner": "sdservicess-team"
   }
 }
